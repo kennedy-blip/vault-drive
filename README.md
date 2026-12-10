@@ -7,13 +7,14 @@ Offline-first personal file workspace built with Vue 3, Vite and plain JavaScrip
 - Responsive file workspace with grid/list views, search, starred filter and drag/drop upload.
 - Files are stored locally as Blobs in IndexedDB and can be downloaded, renamed, starred or deleted.
 - PWA shell caching for repeat visits.
-- Browser-native AES-GCM encryption experiment in `src/engines/cryptoMirror.js`.
+- Password-encrypted `.vault` file export and restore using browser-native AES-GCM in `src/engines/cryptoMirror.js`.
+- Automated encryption round-trip and wrong-passphrase tests (`npm test`).
 
 ## Important security and product boundaries
 
 This initial build is a local-first foundation, **not yet a production cloud-storage service**. There is no cloud upload API, account system, remote sharing, file version history, team permissions, cross-device sync, or remote backup yet. Local browser storage can be cleared by the browser or user; keep independent backups of important files.
 
-The crypto experiment currently uses PBKDF2-SHA-256 + AES-256-GCM through Web Crypto. It does **not** implement the specified Argon2id + XChaCha20-Poly1305 + X25519 scheme, and the UI explicitly avoids claiming zero-knowledge cloud storage. Do not treat it as a completed security vault.
+The encrypted-file prototype currently uses PBKDF2-SHA-256 + AES-256-GCM through Web Crypto. It exports a portable encrypted JSON container and can restore it when the correct passphrase is supplied. It does **not** implement the specified Argon2id + XChaCha20-Poly1305 + X25519 scheme, and the UI explicitly avoids claiming zero-knowledge cloud storage. Do not treat it as a completed security vault. The passphrase cannot be recovered, and the prototype has not undergone an independent security audit.
 
 ## Development
 
