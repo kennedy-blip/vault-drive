@@ -1,0 +1,9 @@
+{
+  "name": "Vault Drive",
+  "short_name": "Vault Drive",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10131b",
+  "theme_color": "#10131b",
+  "icons": []
+}
