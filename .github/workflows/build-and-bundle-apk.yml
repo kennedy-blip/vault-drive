@@ -44,6 +44,9 @@ jobs:
             exit 1
           fi
 
+      - name: Run automated tests
+        run: npm test
+
       - name: Build web app
         run: npm run build
 
