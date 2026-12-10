@@ -5,6 +5,7 @@ import { formatBytes, fileKind } from './engines/driveModel.js';
 const drive = useDriveStore();
 const dragging = ref(false);
 const fileInput = ref(null);
+const vaultInput = ref(null);
 const activeFilter = ref('all');
 const passphrase = ref('');
 const showVault = ref(false);
@@ -39,6 +40,25 @@ function toBase64(buffer) {
   const chunkSize = 0x8000;
   for (let i = 0; i < bytes.length; i += chunkSize) binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   return btoa(binary);
+}
+async function restoreEncrypted(event) {
+  const source = event.target.files?.[0];
+  event.target.value = '';
+  if (!source) return;
+  if (!passphrase.value) { encryptedNote.value = 'Enter the passphrase used to encrypt this file.'; return; }
+  try {
+    const container = JSON.parse(await source.text());
+    if (container.format !== 'vault-drive-encrypted-file' || container.version !== 1) throw new Error('Unsupported encrypted file format.');
+    const binary = atob(container.ciphertextBase64);
+    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+    const { decryptBytes } = await import('./engines/cryptoMirror.js');
+    const plain = await decryptBytes({ salt: container.salt, iv: container.iv, ciphertext: bytes.buffer }, passphrase.value);
+    const restored = new Blob([plain], { type: container.type || 'application/octet-stream' });
+    saveBlob(restored, container.name || 'restored-file');
+    encryptedNote.value = 'Decryption succeeded. Your restored file was downloaded; the encrypted original was not changed.';
+  } catch {
+    encryptedNote.value = 'Could not restore this file. Check the passphrase and confirm the .vault file is intact.';
+  }
 }
 function rename(file) { const next = window.prompt('Rename file', file.name); if (next) drive.renameFile(file.id, next); }
 async function protectFile(file) {
@@ -95,6 +115,6 @@ async function protectFile(file) {
         <footer class="area-foot"><span>VAULT DRIVE / PERSONAL SPACE</span><span>{{ filteredFiles.length }} ITEMS</span></footer>
       </section>
     </section>
-    <div v-if="showVault" class="modal-backdrop" @click.self="showVault=false"><section class="vault-modal"><button class="close" @click="showVault=false">×</button><div class="vault-symbol">♢</div><p class="eyebrow">PRIVATE WORKSPACE</p><h2>Vault encryption lab</h2><p class="modal-copy">Test authenticated file encryption in your browser. This is a local cryptography preview, not yet a zero-knowledge cloud vault.</p><label class="pass-label">Passphrase<input v-model="passphrase" type="password" autocomplete="new-password" placeholder="Enter a test passphrase"></label><div class="modal-actions"><button class="new-button" :disabled="!drive.files.length" @click="protectFile(drive.files[0])">Export encrypted copy of first file</button><button class="text-button" @click="showVault=false">Close</button></div><p v-if="encryptedNote" class="notice">{{ encryptedNote }}</p><small>Current prototype: PBKDF2 + AES-GCM using Web Crypto. Do not use as your only copy of important files.</small></section></div>
+    <div v-if="showVault" class="modal-backdrop" @click.self="showVault=false"><section class="vault-modal"><button class="close" @click="showVault=false">×</button><div class="vault-symbol">♢</div><p class="eyebrow">PRIVATE WORKSPACE</p><h2>Vault encryption lab</h2><p class="modal-copy">Test authenticated file encryption in your browser. This is a local cryptography preview, not yet a zero-knowledge cloud vault.</p><label class="pass-label">Passphrase<input v-model="passphrase" type="password" autocomplete="new-password" placeholder="Enter a test passphrase"></label><input ref="vaultInput" type="file" accept=".vault,application/vnd.vault-drive.encrypted+json" hidden @change="restoreEncrypted"><div class="modal-actions"><button class="new-button" :disabled="!drive.files.length" @click="protectFile(drive.files[0])">Export encrypted copy of first file</button><button class="text-button" @click="vaultInput.click()">Restore .vault file</button><button class="text-button" @click="showVault=false">Close</button></div><p v-if="encryptedNote" class="notice">{{ encryptedNote }}</p><small>Current prototype: PBKDF2 + AES-GCM using Web Crypto. Do not use as your only copy of important files.</small></section></div>
   </main>
 </template>
