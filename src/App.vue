@@ -22,14 +22,44 @@ onUnmounted(() => {
 const filteredFiles = computed(() => drive.visibleFiles.filter(file => activeFilter.value === 'all' || (activeFilter.value === 'starred' ? file.starred : fileKind(file) === activeFilter.value)));
 onMounted(() => drive.load());
 function onDrop(event) { dragging.value = false; drive.addFiles(event.dataTransfer.files); }
-function download(file) { const url = URL.createObjectURL(file.blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = file.name; anchor.click(); URL.revokeObjectURL(url); }
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function download(file) { saveBlob(file.blob, file.name); }
+function toBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  return btoa(binary);
+}
 function rename(file) { const next = window.prompt('Rename file', file.name); if (next) drive.renameFile(file.id, next); }
 async function protectFile(file) {
   if (!passphrase.value) { encryptedNote.value = 'Enter a passphrase first.'; return; }
   try {
     const { encryptBytes } = await import('./engines/cryptoMirror.js');
     const encrypted = await encryptBytes(await file.blob.arrayBuffer(), passphrase.value);
-    encryptedNote.value = `${file.name} encrypted in memory successfully (${encrypted.algorithm}). This demo does not yet upload ciphertext or persist key recovery data.`;
+    const container = {
+      format: 'vault-drive-encrypted-file',
+      version: 1,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      algorithm: encrypted.algorithm,
+      salt: encrypted.salt,
+      iv: encrypted.iv,
+      ciphertextBase64: toBase64(encrypted.ciphertext),
+      createdAt: new Date().toISOString()
+    };
+    saveBlob(new Blob([JSON.stringify(container)], { type: 'application/vnd.vault-drive.encrypted+json' }), `${file.name}.vault`);
+    encryptedNote.value = `Encrypted copy exported as ${file.name}.vault. Keep your passphrase safe: there is no password recovery. Your original file remains unchanged.`;
   } catch (error) { encryptedNote.value = error.message; }
 }
 </script>
@@ -65,6 +95,6 @@ async function protectFile(file) {
         <footer class="area-foot"><span>VAULT DRIVE / PERSONAL SPACE</span><span>{{ filteredFiles.length }} ITEMS</span></footer>
       </section>
     </section>
-    <div v-if="showVault" class="modal-backdrop" @click.self="showVault=false"><section class="vault-modal"><button class="close" @click="showVault=false">×</button><div class="vault-symbol">♢</div><p class="eyebrow">PRIVATE WORKSPACE</p><h2>Vault encryption lab</h2><p class="modal-copy">Test authenticated file encryption in your browser. This is a local cryptography preview, not yet a zero-knowledge cloud vault.</p><label class="pass-label">Passphrase<input v-model="passphrase" type="password" autocomplete="new-password" placeholder="Enter a test passphrase"></label><div class="modal-actions"><button class="new-button" :disabled="!drive.files.length" @click="protectFile(drive.files[0])">Encrypt first file in memory</button><button class="text-button" @click="showVault=false">Close</button></div><p v-if="encryptedNote" class="notice">{{ encryptedNote }}</p><small>Current prototype: PBKDF2 + AES-GCM using Web Crypto. Do not use as your only copy of important files.</small></section></div>
+    <div v-if="showVault" class="modal-backdrop" @click.self="showVault=false"><section class="vault-modal"><button class="close" @click="showVault=false">×</button><div class="vault-symbol">♢</div><p class="eyebrow">PRIVATE WORKSPACE</p><h2>Vault encryption lab</h2><p class="modal-copy">Test authenticated file encryption in your browser. This is a local cryptography preview, not yet a zero-knowledge cloud vault.</p><label class="pass-label">Passphrase<input v-model="passphrase" type="password" autocomplete="new-password" placeholder="Enter a test passphrase"></label><div class="modal-actions"><button class="new-button" :disabled="!drive.files.length" @click="protectFile(drive.files[0])">Export encrypted copy of first file</button><button class="text-button" @click="showVault=false">Close</button></div><p v-if="encryptedNote" class="notice">{{ encryptedNote }}</p><small>Current prototype: PBKDF2 + AES-GCM using Web Crypto. Do not use as your only copy of important files.</small></section></div>
   </main>
 </template>
