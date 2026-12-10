@@ -1,0 +1,6 @@
+{
+  "appId": "com.vaultdrive.app",
+  "appName": "Vault Drive",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}
