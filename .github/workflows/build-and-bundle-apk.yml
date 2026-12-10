@@ -37,7 +37,7 @@ jobs:
 
       - name: Verify JavaScript-only source
         run: |
-          if find . -path './node_modules' -prune -o \\( -name '*.ts' -o -name '*.tsx' -o -name 'tsconfig.json' \\) -print | grep .; then
+          if find . -path './node_modules' -prune -o \( -name '*.ts' -o -name '*.tsx' -o -name 'tsconfig.json' \) -print | grep .; then
             echo 'TypeScript files are not allowed in this repository.'
             exit 1
           fi
