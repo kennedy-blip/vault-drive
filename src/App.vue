@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useDriveStore } from './stores/drive.js';
 import { formatBytes, fileKind } from './engines/driveModel.js';
 const drive = useDriveStore();
@@ -9,6 +9,16 @@ const activeFilter = ref('all');
 const passphrase = ref('');
 const showVault = ref(false);
 const encryptedNote = ref('');
+const previewUrls = new Map();
+const hasFiles = computed(() => drive.files.length > 0);
+function previewUrl(file) {
+  if (!previewUrls.has(file.id)) previewUrls.set(file.id, URL.createObjectURL(file.blob));
+  return previewUrls.get(file.id);
+}
+onUnmounted(() => {
+  for (const url of previewUrls.values()) URL.revokeObjectURL(url);
+  previewUrls.clear();
+});
 const filteredFiles = computed(() => drive.visibleFiles.filter(file => activeFilter.value === 'all' || (activeFilter.value === 'starred' ? file.starred : fileKind(file) === activeFilter.value)));
 onMounted(() => drive.load());
 function onDrop(event) { dragging.value = false; drive.addFiles(event.dataTransfer.files); }
@@ -44,10 +54,10 @@ async function protectFile(file) {
         <div v-if="dragging" class="drop-overlay">Drop files to add them to your drive</div>
         <div v-if="drive.error" class="notice">{{ drive.error }}</div>
         <div v-if="drive.loading" class="empty-state">Opening your local drive…</div>
-        <div v-else-if="!filteredFiles.length" class="empty-state" @click="fileInput.click()"><div class="empty-icon">↥</div><h2>Your drive starts here</h2><p>Drop files anywhere or choose files to store them on this device.</p><button class="new-button">＋ Upload your first files</button></div>
+        <div v-else-if="!filteredFiles.length" class="empty-state" @click="fileInput.click()"><div class="empty-icon">↥</div><h2>{{ hasFiles ? "No matching files" : "Your drive starts here" }}</h2><p>{{ hasFiles ? "Try a different search or switch back to My Drive." : "Drop files anywhere or choose files to store them on this device." }}</p><button class="new-button" @click.stop="hasFiles ? (drive.query = '', activeFilter = 'all') : fileInput.click()">{{ hasFiles ? "Show all files" : "＋ Upload your first files" }}</button></div>
         <div v-else :class="['file-grid', drive.view]">
           <article v-for="file in filteredFiles" :key="file.id" class="file-card" @dblclick="download(file)">
-            <div class="file-preview"><img v-if="file.type.startsWith('image/')" :src="URL.createObjectURL(file.blob)" :alt="file.name"><span v-else class="file-glyph">{{ fileKind(file)==='pdf'?'PDF':fileKind(file)==='video'?'▶':fileKind(file)==='audio'?'♫':'▤' }}</span><button class="star" :class="{starred:file.starred}" @click.stop="drive.toggleStar(file.id)">{{ file.starred?'★':'☆' }}</button></div>
+            <div class="file-preview"><img v-if="file.type.startsWith('image/')" :src="previewUrl(file)" :alt="file.name"><span v-else class="file-glyph">{{ fileKind(file)==='pdf'?'PDF':fileKind(file)==='video'?'▶':fileKind(file)==='audio'?'♫':'▤' }}</span><button class="star" :class="{starred:file.starred}" @click.stop="drive.toggleStar(file.id)">{{ file.starred?'★':'☆' }}</button></div>
             <div class="file-meta"><strong :title="file.name">{{ file.name }}</strong><span>{{ formatBytes(file.size) }} · {{ new Date(file.updatedAt).toLocaleDateString() }}</span></div>
             <div class="file-actions"><button @click="download(file)">Download</button><button @click="rename(file)">Rename</button><button @click="drive.deleteFile(file.id)">Delete</button></div>
           </article>
