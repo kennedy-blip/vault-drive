@@ -1,0 +1,53 @@
+name: Vault Drive Android Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-and-bundle-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install dependencies
+        run: npm install
+      - name: Verify JavaScript-only source
+        run: |
+          if find . -path './node_modules' -prune -o \( -name '*.ts' -o -name '*.tsx' -o -name 'tsconfig.json' \) -print | grep .; then
+            echo 'TypeScript files are not allowed in this repository.'
+            exit 1
+          fi
+      - name: Build web app
+        run: npm run build
+      - name: Prepare Capacitor Android project
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-drive-android-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
